@@ -1,153 +1,103 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Ring Library</title>
-<meta name="claude:search" content="A 3D ring builder and design library. Adjust size, band, stones and claws, turn the preview by touch, save designs, and export a Rhino 5 Python script. Works as a jewellery CAD starter on a phone.">
-<link href="https://fonts.googleapis.com/css2?family=Marcellus&display=swap" rel="stylesheet">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>DD Magic Claude 001</title>
+<meta name="claude:search" content="A phone ring designer for jewellers. Choose finger size, stones, setting, claws and shank, rotate the preview, save the design and copy an experimental Rhino 5 script.">
 <style>
-:root{--bg:#eef0f4;--card:#fff;--ink:#1d2340;--line:#c9cddb;--accent:#34458c;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12152a;--card:#1c2040;--ink:#eceefa;--line:#3a406a;--accent:#aab8ff;--on:#12152a;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#12152a;--card:#1c2040;--ink:#eceefa;--line:#3a406a;--accent:#aab8ff;--on:#12152a;color-scheme:dark}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,sans-serif}
-main{max-width:520px;margin:auto;padding:12px}
-h1,h2{font-family:Marcellus,Georgia,serif;font-weight:400;margin:8px 0}
-#view{height:300px;border-radius:140px 140px 12px 12px;background:radial-gradient(circle at 50% 40%,#3b4a8c,#151a38);touch-action:none;overflow:hidden}
-label{display:block;margin:12px 0 0}output{float:right}
-input,select{width:100%;box-sizing:border-box;font:inherit;accent-color:var(--accent)}
-select,input[type=text]{padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
-button{font:inherit;padding:11px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--on);margin:8px 6px 0 0}
-button.q{background:var(--card);color:var(--ink);border-color:var(--line)}
-li{display:flex;gap:6px;align-items:center}li button:first-child{flex:1;text-align:left}ul{list-style:none;padding:0}
-</style></head><body><main>
-<h1>Ring Library</h1>
-<div id="view" aria-label="3D ring preview, drag to turn"></div>
-<div id="controls"></div>
-<h2>Save and export</h2>
-<input type="text" id="name" aria-label="Design name" value="My ring">
-<button id="save">Save to library</button><button id="dl">Download Python</button><button id="cp" class="q">Copy code</button>
-<p id="msg" role="status"></p>
-<h2>Library</h2><ul id="lib"></ul>
-</main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+:root{--bg:#eef1f0;--fg:#17302b;--box:#fff;--ac:#0d6b5c;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#10221f;--fg:#e5efec;--box:#1b322e;--ac:#6fd0bc;color-scheme:dark}}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif;max-width:600px;margin:auto}
+#top{position:sticky;top:env(safe-area-inset-top,0);background:var(--bg);padding:6px}
+canvas{width:100%;height:36vh;background:var(--box);touch-action:none;border-radius:10px}
+nav,.r{display:flex;gap:4px;overflow-x:auto;margin:4px 0;align-items:center}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--box);border:1px solid var(--ac);border-radius:8px;min-height:42px;padding:4px 10px;white-space:nowrap}
+.on{background:var(--ac);color:var(--bg)}#c{padding:0 8px 20px}
+label{flex:0 0 88px}input[type=range]{flex:1;min-width:0;border:0}input[type=number]{width:76px}textarea{width:100%;height:160px;white-space:pre;font:12px monospace}#msg{min-height:1.3em;font-size:13px}
+</style></head><body>
+<div id="top"><div class="r" id="v"></div><canvas id="cv"></canvas><div id="msg"></div><nav id="n"></nav></div><div id="c"></div>
 <script>
-const $=i=>document.getElementById(i);
-const F=[['size','Size (inside circumference, mm)',44,70,.1],['w','Band width, mm',1.5,10,.1],['t','Band thickness, mm',1,3,.1],['prof','Profile',['Court','D shape','Flat']],['stone','Centre stone diameter, mm (0 = none)',0,9,.1],['claws','Claws',['4','6']],['side','Side stones on each shoulder',0,14,1],['sd','Side stone diameter, mm',1,3,.1],['metal','Preview metal',['Yellow gold','White gold','Rose gold']]];
-let P={size:55.3,w:2.5,t:1.7,prof:'Court',stone:6,claws:'4',side:0,sd:1.6,metal:'Yellow gold'};
-for(const[k,l,a,b,s]of F){const e=document.createElement('label');e.textContent=l;const c=document.createElement(b?'input':'select');c.id=k;
- if(b){const o=document.createElement('output');o.id=k+'o';e.append(o);c.type='range';c.min=a;c.max=b;c.step=s}else a.forEach(v=>c.add(new Option(v)));
- c.oninput=()=>{P[k]=b?+c.value:c.value;draw()};e.append(c);$('controls').append(e)}
-function sync(){for(const[k]of F)$(k).value=P[k]}
-/* shared geometry, in mm */
-function geo(){const ri=P.size/Math.PI/2,w=P.w,t=P.t,ro=ri+t,h=w/2;
- const inner=P.prof=='Court'?.25:0,edge=P.prof=='Flat'?t:t*.65;
- const prof=[[[-h,ri+inner],[0,ri],[h,ri+inner]],[[h,ri+inner],[h,ri+edge]],[[h,ri+edge],[0,ro],[-h,ri+edge]],[[-h,ri+edge],[-h,ri+inner]]].map(s=>s.length==3&&s[1][1]==s[0][1]?[s[0],s[2]]:s);
- const D=P.stone,cr=Math.max(.45,D*.085),g=ro+D*.35,claws=[],side=[];
- if(D)for(let i=0;i<+P.claws;i++){const a=Math.PI*2*(i+.5)/+P.claws,x=D/2*Math.cos(a),y=D/2*Math.sin(a),z=Math.sqrt(Math.max(1,ro*ro-x*x))-.6;claws.push([x,y,z,g+D*.14])}
- const d=Math.min(P.sd,w),first=D?(D/2+cr+d/2+.2)/ro:0;
- for(let i=0;i<P.side;i++){const a=first+(D?i:i+.5)*(d+.2)/ro;if(a<2.6)side.push(a,-a)}
- return{ri,ro,prof,D,cr,g,claws,side,d}}
-function curve(s){if(s.length==2)return s;const[a,m,b]=s,c=2*m[1]-(a[1]+b[1])/2,o=[];for(let i=0;i<=10;i++){const u=i/10;o.push([a[0]+(b[0]-a[0])*u,(1-u)*(1-u)*a[1]+2*u*(1-u)*c+u*u*b[1]])}return o}
-let R,S,C,G,rx=-1.1,rz=.5;
-function draw(){const q=geo();F.forEach(f=>{if(f[3])$(f[0]+'o').textContent=P[f[0]]});
- $('sizeo').textContent=P.size+' (about '+'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.max(0,Math.min(25,Math.round((P.size-37.8)/1.25)))]+')';
- if(!R)return;G.clear();
- const metal=new THREE.MeshStandardMaterial({color:{'Yellow gold':0xe3b95b,'White gold':0xdde0e6,'Rose gold':0xdc9a86}[P.metal],metalness:.75,roughness:.28,side:2}),gem=new THREE.MeshPhongMaterial({color:0xdff4ff,emissive:0x334466,shininess:200,flatShading:true});
- const add=(geom,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(geom,m);o.position.set(x,y,z);G.add(o);return o};
- const V=(x,y)=>new THREE.Vector2(x,y);
- q.prof.forEach(s=>add(new THREE.LatheGeometry(curve(s).map(p=>V(p[1],p[0])),96),metal));
- const gm=d=>new THREE.LatheGeometry([V(0,-.43*d),V(d/2,0),V(d/2,.03*d),V(.28*d,.18*d),V(0,.18*d)],16).rotateX(Math.PI/2);
- if(q.D){add(gm(q.D),gem,0,0,q.g);add(new THREE.TorusGeometry(q.D*.4,q.cr*.6,8,48),metal,0,0,q.g-q.D*.25);
-  q.claws.forEach(([x,y,a,b])=>{add(new THREE.CylinderGeometry(q.cr,q.cr,b-a,12).rotateX(Math.PI/2),metal,x,y,(a+b)/2);add(new THREE.SphereGeometry(q.cr,12,8),metal,x,y,b)})}
- q.side.forEach(a=>{add(gm(q.d),gem,q.ro*Math.sin(a),0,q.ro*Math.cos(a)).rotation.y=a});
- spin()}
-function spin(){G.rotation.set(rx,0,rz);R.render(S,C)}
-try{const v=$('view');R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(2,devicePixelRatio));
- S=new THREE.Scene();C=new THREE.PerspectiveCamera(32,1,1,500);C.position.z=58;G=new THREE.Group();S.add(G,new THREE.HemisphereLight(0xffffff,0x445077,1));
- const l=new THREE.DirectionalLight(0xffffff,.9);l.position.set(10,20,30);S.add(l);v.append(R.domElement);
- const fit=()=>{R.setSize(v.clientWidth,300);C.aspect=v.clientWidth/300;C.updateProjectionMatrix();R.render(S,C)};addEventListener('resize',fit);fit();
- let p;v.onpointerdown=e=>{p=e;v.setPointerCapture(e.pointerId)};v.onpointerup=v.onpointercancel=()=>p=null;
- v.onpointermove=e=>{if(!p)return;rz+=(e.clientX-p.clientX)*.01;rx+=(e.clientY-p.clientY)*.01;p=e;spin()};
-}catch(e){R=null;$('view').textContent='3D preview unavailable. Export still works.'}
-function python(){const q=geo(),j=JSON.stringify;
-return `# Ring Library - ${$('name').value.replace(/[^\w ]/g,'')} - Rhino 5 (millimetres)
-import Rhino.Geometry as rg
-import rhinoscriptsyntax as rs
-import scriptcontext as sc
-import math
-PROF=${j(q.prof)}
-CLAWS=${j(q.claws)}
-SIDE=${j(q.side)}
-RO=${q.ro}
-D=${q.D}
-CR=${q.cr}
-G=${q.g}
-SD=${q.d}
-tol=sc.doc.ModelAbsoluteTolerance
-made=[]
-def add(b,layer):
-    if b is None:
-        print("A part could not be built")
-        return
-    if b.IsSolid and b.SolidOrientation==rg.BrepSolidOrientation.Inward:
-        b.Flip()
-    i=sc.doc.Objects.AddBrep(b)
-    rs.ObjectLayer(i,layer)
-    made.append(i)
-def revolve(curves,axis,layer):
-    parts=[rg.RevSurface.Create(c,axis).ToBrep() for c in curves]
-    joined=rg.Brep.JoinBreps(parts,tol)
-    for b in (joined or parts):
-        add(b,layer)
-def pt(p):
-    return rg.Point3d(0,p[0],p[1])
-def gem(d,z,angle):
-    p=[rg.Point3d(x*d,0,z+y*d) for x,y in [(0,-.43),(.5,0),(.5,.03),(.28,.18),(0,.18)]]
-    c=[rg.LineCurve(p[i],p[i+1]) for i in range(4)]
-    axis=rg.Line(rg.Point3d(0,0,z-d),rg.Point3d(0,0,z+d))
-    turn=rg.Transform.Rotation(angle,rg.Vector3d.YAxis,rg.Point3d.Origin)
-    for x in c:
-        x.Transform(turn)
-    axis.Transform(turn)
-    revolve(c,axis,"Stones")
-rs.AddLayer("Metal",(218,165,32))
-rs.AddLayer("Stones",(90,190,230))
-band=[]
-for s in PROF:
-    if len(s)==2:
-        band.append(rg.LineCurve(pt(s[0]),pt(s[1])))
-    else:
-        band.append(rg.ArcCurve(rg.Arc(pt(s[0]),pt(s[1]),pt(s[2]))))
-revolve(band,rg.Line(rg.Point3d(0,-20,0),rg.Point3d(0,20,0)),"Metal")
-if D>0:
-    gem(D,G,0.0)
-    ring=rg.Plane(rg.Point3d(0,0,G-D*.25),rg.Vector3d.ZAxis)
-    add(rg.Torus(ring,D*.4,CR*.6).ToRevSurface().ToBrep(),"Metal")
-    for x,y,a,b in CLAWS:
-        base=rg.Plane(rg.Point3d(x,y,a),rg.Vector3d.ZAxis)
-        add(rg.Cylinder(rg.Circle(base,CR),b-a).ToBrep(True,True),"Metal")
-        add(rg.Sphere(rg.Point3d(x,y,b),CR).ToBrep(),"Metal")
-for a in SIDE:
-    gem(SD,RO,a)
-sc.doc.Views.Redraw()
-print("Added %d objects" % len(made))
-`}
-/* store-only zip, because .py cannot be downloaded directly */
-function zip(name,text){const E=new TextEncoder(),n=E.encode(name),d=E.encode(text);let c=-1;for(const b of d){c^=b;for(let i=0;i<8;i++)c=c>>>1^(c&1?0xEDB88320:0)}c=~c>>>0;
- const rec=a=>{const o=[];for(const[v,s]of a)for(let i=0;i<s;i++)o.push(v>>>8*i&255);return new Uint8Array(o)};
- const com=[[20,2],[0,2],[0,2],[0,2],[33,2],[c,4],[d.length,4],[d.length,4],[n.length,2],[0,2]];
- const a=rec([[0x04034b50,4],...com]),b=rec([[0x02014b50,4],[20,2],...com,[0,2],[0,2],[0,2],[0,4],[0,4]]),off=a.length+n.length+d.length;
- return new Blob([a,n,d,b,n,rec([[0x06054b50,4],[0,4],[1,2],[1,2],[b.length+n.length,4],[off,4],[0,2]])])}
-const say=t=>$('msg').textContent=t;
-let dls=null;if(window.claude&&claude.use)claude.use('downloads').then(x=>dls=x);
-$('dl').onclick=async()=>{const n=($('name').value.replace(/[^a-z0-9]+/gi,'_')||'ring');if(!dls){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([python()],{type:'text/plain'}));a.download=n+'.py';document.body.append(a);a.click();a.remove();say('Download requested: '+n+'.py. Check Files.');return}
- try{await dls.save({filename:n+'.zip',data:zip(n+'.py',python())});say('Saved '+n+'.zip')}catch(e){say('Not saved. Try again or use Copy code.')}};
-$('cp').onclick=()=>navigator.clipboard.writeText(python()).then(()=>say('Code copied'),()=>say('Copy was blocked. Use Download.'));
-let lib=[['Plain court band',{stone:0,w:4}],['Solitaire',{}],['Solitaire with shoulders',{side:7,w:2.2}],['Half eternity band',{stone:0,side:7,sd:2,prof:'Flat'}]].map(([n,o])=>({n,p:{...P,...o}}));
-try{lib=JSON.parse(localStorage.ringLib)||lib}catch(e){}
-function keep(){try{localStorage.ringLib=JSON.stringify(lib);return true}catch(e){return false}}
-function list(){$('lib').replaceChildren(...lib.map((r,i)=>{const li=document.createElement('li'),o=document.createElement('button'),x=document.createElement('button');
- o.className=x.className='q';o.textContent=r.n;x.textContent='Delete';
- o.onclick=()=>{P={...r.p};$('name').value=r.n;sync();draw();scrollTo(0,0)};
- x.onclick=()=>{if(x.textContent=='Delete'){x.textContent='Tap to confirm';return}lib.splice(i,1);keep();list()};li.append(o,x);return li}))}
-$('save').onclick=()=>{const n=$('name').value.trim()||'My ring',r={n,p:{...P}},i=lib.findIndex(a=>a.n==n);i<0?lib.unshift(r):lib[i]=r;say(keep()?'Saved '+n:'This browser would not keep it after closing.');list()};
-sync();draw();list();
+const $=i=>document.getElementById(i),S=['round','oval','pear','marquise','cushion','heart','princess','emerald'];
+let d={finger:16.5,mShape:'round',mQty:1,mLen:6,mWid:4.5,mGap:.2,sShape:'round',sQty:10,sSize:1.5,gap:.2,layout:'shoulders',setting:'claw',claws:4,cDia:0,shankW:2.5,shankT:1.6,taper:0};
+let tab=0,yaw=.5,tilt=1.1,zoom=1,undo=[],redo=[],note='';
+function outline(sh,L,W){const p=[],N=32;for(let i=0;i<N;i++){const t=i/N*2*Math.PI,c=Math.cos(t),s=Math.sin(t);let x=c,y=s;
+if(sh=='pear'){x=c*(s>0?1-s*s*.55*s:1)}
+if(sh=='marquise'){x=Math.sign(c)*Math.pow(Math.abs(c),1.5)}
+if(sh=='cushion'||sh=='princess'||sh=='emerald'){const e=sh=='cushion'?.6:sh=='princess'?.15:.3;x=Math.sign(c)*Math.abs(c)**e;y=Math.sign(s)*Math.abs(s)**e}
+if(sh=='heart'){x=Math.sin(t)**3;y=(13*c-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t)+2.5)/14.5}
+p.push([x,y])}
+const xs=p.map(a=>a[0]),ys=p.map(a=>a[1]),m=(a,f)=>Math[f](...a),mx=(m(xs,'max')+m(xs,'min'))/2,my=(m(ys,'max')+m(ys,'min'))/2;
+return p.map(a=>[(a[0]-mx)*W/(m(xs,'max')-m(xs,'min')),(a[1]-my)*L/(m(ys,'max')-m(ys,'min'))])}
+const dia=l=>d.cDia||(l<=2.5?.5:l<=5?.7:l<=7?.9:1.1);
+function model(){const R=d.finger/2,top=R+d.shankT,st=[],cl=[];
+const stone=(sh,L,W,o,th,main)=>{const k=sh=='round'?L:W,c=Math.cos(th),s=Math.sin(th),at=(x,y,z)=>[o[0]+x*c+z*s,o[1]+y,o[2]-x*s+z*c],g=outline(sh,L,k);
+st.push({main,L,W:k,o,th,g:g.map(a=>at(a[0],a[1],0)),tb:g.map(a=>at(a[0]*.57,a[1]*.57,k*.15)),cu:at(0,0,-k*.43)});return{g,at,k}};
+let half=0;const mn=d.mShape!='none'?d.mQty:0,mw=d.mShape=='round'?d.mLen:d.mWid,z=top+mw*.43+.3;
+for(let i=0;i<mn;i++){const x=(i-(mn-1)/2)*(mw+d.mGap),q=stone(d.mShape,d.mLen,d.mWid,[x,0,z],0,1);half=Math.max(half,x+mw/2);
+for(let j=0;j<d.claws;j++){const a=(j+.5)/d.claws*2*Math.PI,v=Math.cos(a),w=Math.sin(a);let b=q.g[0],best=-9;for(const p of q.g){const m=(p[0]*v+p[1]*w)/Math.hypot(...p);if(m>best){best=m;b=p}}
+cl.push([q.at(b[0],b[1],-q.k*.43-.3),q.at(b[0],b[1],q.k*.15+.5),dia(d.mShape=='round'?d.mLen:Math.max(d.mLen,d.mWid))])}}
+const s=d.sSize;
+if(d.layout=='halo'&&mn==1){const a=mw/2+d.gap+s/2,b=(d.mShape=='round'?mw:d.mLen)/2+d.gap+s/2,P=[];let len=0,prev;for(let i=0;i<=360;i++){const t=i*Math.PI/180,p=[a*Math.cos(t),b*Math.sin(t)];if(prev)len+=Math.hypot(p[0]-prev[0],p[1]-prev[1]);P.push([...p,len]);prev=p}
+for(let i=0;i<d.sQty;i++){const p=P.find(p=>p[2]>=len*i/d.sQty);stone(d.sShape,s,s,[p[0],p[1],z-.5],0)}}
+else for(let i=0;i<d.sQty;i++){const r=top+.1,step=(s+d.gap)/r,side=i%2?-1:1,k=i>>1;let th=mn?side*((half+d.gap+s/2)/r+k*step):(i-(d.sQty-1)/2)*step;
+stone(d.sShape,s,s,[r*Math.sin(th),0,r*Math.cos(th)],th)}
+for(const q of st)if(!q.main&&d.setting=='claw')for(const i of[4,12,20,28]){const p=q.g[i],n=q.tb[0].map((v,j)=>0),u=[Math.sin(q.th),0,Math.cos(q.th)];cl.push([p.map((v,j)=>v-u[j]*.5),p.map((v,j)=>v+u[j]*.05),.5])}
+return{R,st,cl}}
+function seg(p,a,b){const u=b.map((v,i)=>v-a[i]),t=Math.max(0,Math.min(1,u.reduce((n,v,i)=>n+v*(p[i]-a[i]),0)/(u.reduce((n,v)=>n+v*v,0)||1)));return Math.hypot(...p.map((v,i)=>v-a[i]-u[i]*t))}
+function clearance(m){let best=Infinity;m.st.forEach((A,i)=>m.st.slice(i+1).forEach(B=>{if(Math.hypot(...A.o.map((v,j)=>v-B.o[j]))>(A.L+B.L)/2+A.W/2+1)return;
+for(const[P,Q]of[[A,B],[B,A]])for(const p of P.g)Q.g.forEach((a,k)=>best=Math.min(best,seg(p,a,Q.g[(k+1)%32])))}));return best}
+function set(k,v){const old={...d};d[k]=v;const c=clearance(model());
+if(c<.195&&clearance({st:model_(old).st})>=.195){d=old;note=`Not applied: gap would be ${c.toFixed(2)} mm (minimum 0.20). Try fewer or smaller stones.`}else{undo.push(old);redo=[];note=''}ui()}
+function model_(x){const k=d;d=x;const m=model();d=k;return m}
+function draw(){const cv=$('cv'),g=cv.getContext('2d'),W=cv.width=cv.clientWidth*2,H=cv.height=cv.clientHeight*2,m=model(),k=W/(d.finger+16)*zoom,F=[];
+const P=p=>{const x=p[0]*Math.cos(yaw)-p[1]*Math.sin(yaw),y=p[0]*Math.sin(yaw)+p[1]*Math.cos(yaw),z=p[2]-2;return[W/2+x*k,H/2-(z*Math.sin(tilt)+y*Math.cos(tilt))*k,z*Math.cos(tilt)-y*Math.sin(tilt)]};
+const face=(pts,col,sh)=>{const q=pts.map(P);F.push([q.reduce((n,a)=>n+a[2],0)/q.length,q,col,sh])};
+for(let i=0;i<72;i++){const ring=t=>{const th=t/72*2*Math.PI,w=d.shankW*(1-d.taper/100*(1+Math.cos(th))/2)/2;return[[m.R,-w],[m.R+d.shankT,-w],[m.R+d.shankT,w],[m.R,w]].map(a=>[a[0]*Math.sin(th),a[1],a[0]*Math.cos(th)])},a=ring(i),b=ring(i+1);
+for(let j=0;j<4;j++)face([a[j],b[j],b[(j+1)%4],a[(j+1)%4]],'43,65%',45+(j*11+i)%18)}
+for(const q of m.st){for(let i=0;i<32;i+=2){const n=(i+2)%32;face([q.g[i],q.g[n],q.tb[n],q.tb[i]],'195,30%',60+(i*13)%38);face([q.g[i],q.g[n],q.cu],'200,25%',50+(i*7)%30)}face(q.tb,'195,40%',88)
+if(d.setting=='bezel')q.g.forEach((a,i)=>{const b=q.g[(i+1)%32];face([a,b,b.map((v,j)=>v+(v-q.o[j])*.15),a.map((v,j)=>v+(v-q.o[j])*.15)],'43,65%',55)})}
+F.sort((a,b)=>a[0]-b[0]);
+const path=q=>{g.beginPath();q.forEach((a,i)=>g[i?'lineTo':'moveTo'](a[0],a[1]));g.closePath()};
+for(const f of F){path(f[1]);g.fillStyle=g.strokeStyle=`hsl(${f[2]},${f[3]}%)`;g.fill();g.stroke()}
+g.lineCap='butt';for(const c of m.cl){const a=P(c[0]),b=P(c[1]);g.strokeStyle='#a98428';g.lineWidth=c[2]*k;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+const c=clearance(m);$('msg').textContent=note||`${m.st.length} stones${isFinite(c)?', closest gap '+c.toFixed(2)+' mm':''}${c<.195?' (too close)':''}. Preview only.`}
+function script(){const m=model(),n=v=>v.toFixed(4),pt=p=>`P(${p.map(n)})`;let s=`# DD Magic Claude 001 - EXPERIMENTAL, not yet run in Rhino 5. Units mm.
+# Construction geometry only: no seats, cutters or Booleans. Uniform shank (taper not exported).
+import Rhino, scriptcontext as sc
+from Rhino.Geometry import Point3d as P, Vector3d as V, Curve, Circle, Plane, Cylinder, Brep
+doc=sc.doc
+def poly(a): doc.Objects.AddCurve(Curve.CreateInterpolatedCurve(a+[a[0]],3))
+def claw(a,b,d):
+    u=b-a
+    doc.Objects.AddBrep(Cylinder(Circle(Plane(a,V(u)),d/2.0),u.Length).ToBrep(True,True))
+rail=Circle(Plane(P(0,0,0),V(0,1,0)),${n(m.R)}).ToNurbsCurve()
+a=rail.PointAtStart
+u=V(a.X,a.Y,a.Z); u.Unitize()
+w=${n(d.shankW/2)}
+c=[a+V(0,-w,0),a+u*${n(d.shankT)}+V(0,-w,0),a+u*${n(d.shankT)}+V(0,w,0),a+V(0,w,0)]
+sec=Rhino.Geometry.Polyline(c+[c[0]]).ToNurbsCurve()
+for b in Brep.CreateFromSweep(rail,sec,True,doc.ModelAbsoluteTolerance): doc.Objects.AddBrep(b)
+`;m.st.forEach(q=>{for(const a of[q.g,q.tb])s+=`poly([${a.map(pt)}])\n`});m.cl.forEach(c=>s+=`claw(${pt(c[0])},${pt(c[1])},${n(c[2])})\n`);return s+'doc.Views.Redraw()\n'}
+const T=['Size','Main','Side','Setting','Claws','Shank','Save'];
+const num=(l,k,a,b,s)=>`<div class="r"><label>${l}</label><input type="range" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${d[k]}"><input type="number" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${d[k]}"></div>`;
+const sel=(l,k,o)=>`<div class="r"><label>${l}</label><select data-k="${k}">${o.map(v=>`<option ${d[k]==v?'selected':''}>${v}</option>`).join('')}</select></div>`;
+function ui(){$('n').innerHTML=T.map((t,i)=>`<button class="${i==tab?'on':''}" data-t="${i}">${t}</button>`).join('');
+$('c').innerHTML=[num('Diameter','finger',12,24,.05)+`<p>Circumference ${(d.finger*Math.PI).toFixed(1)} mm (ISO size ${Math.round(d.finger*Math.PI)})</p>`,
+sel('Shape','mShape',['none',...S])+num('Quantity','mQty',1,5,1)+num('Length','mLen',2,12,.1)+num('Width','mWid',1.5,10,.1)+num('Gap','mGap',.2,3,.05),
+sel('Layout','layout',['shoulders','halo'])+sel('Shape','sShape',['round','princess','cushion','marquise','emerald'])+num('Quantity','sQty',0,40,1)+num('Size','sSize',.9,3,.05)+num('Gap','gap',.2,1,.01),
+sel('Setting','setting',['claw','bezel'])+'<p>Pavé seats and U-cut are not built yet.</p>',
+num('Main claws','claws',3,8,1)+num('Diameter','cDia',0,1.5,.05)+'<p>Diameter 0 = automatic by stone length.</p>',
+num('Width','shankW',1.5,8,.1)+num('Thickness','shankT',1.6,3,.05)+num('Taper %','taper',0,50,1),
+`<div class="r"><button id="sv">Show design</button><button id="ld">Load design</button><button id="rh">Rhino script</button><button id="cp">Copy</button></div><textarea id="tx" placeholder="Paste a saved design here, then Load design"></textarea>`][tab];draw()}
+$('v').innerHTML=['3D','Top','Front','Side','−','+','Undo','Redo','Reset'].map(t=>`<button>${t}</button>`).join('');
+const DEF={...d},VW={'3D':[.5,1.1],Top:[0,0],Front:[0,1.5708],Side:[1.5708,1.5708]};
+document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=b.textContent;note='';
+if(b.dataset.t)tab=+b.dataset.t;else if(VW[t])[yaw,tilt]=VW[t];else if(t=='+')zoom*=1.25;else if(t=='−')zoom/=1.25;
+else if(t=='Undo'&&undo.length){redo.push(d);d=undo.pop()}else if(t=='Redo'&&redo.length){undo.push(d);d=redo.pop()}else if(t=='Reset'){undo.push(d);d={...DEF}}
+else if(b.id=='sv')return $('tx').value=JSON.stringify({schema:1,design:d});
+else if(b.id=='rh')return $('tx').value=script();
+else if(b.id=='cp'){$('tx').select();navigator.clipboard&&navigator.clipboard.writeText($('tx').value).catch(()=>{});return}
+else if(b.id=='ld'){try{const j=JSON.parse($('tx').value),x={};for(const k in DEF){const v=j.design[k];if(typeof v!=typeof DEF[k]||typeof v=='number'&&!(v>=0&&v<=50))throw 0;x[k]=v}undo.push(d);d=x;note='Design loaded.'}catch(e){note='That is not a valid saved design. Nothing changed.'}}
+ui()};
+document.onchange=e=>{const i=e.target,k=i.dataset.k;if(!k)return;let v=i.value;if(typeof DEF[k]=='number'){v=parseFloat(v);if(!(v>=+i.min&&v<=+i.max)){note=`Enter ${i.min} to ${i.max}.`;return ui()}}set(k,v)};
+let last;$('cv').onpointerdown=e=>{last=e;e.target.setPointerCapture(e.pointerId)};$('cv').onpointerup=()=>last=0;
+$('cv').onpointermove=e=>{if(!last)return;yaw+=(e.clientX-last.clientX)/100;tilt+=(e.clientY-last.clientY)/100;last=e;draw()};
+onresize=draw;ui();
 </script></body></html>
