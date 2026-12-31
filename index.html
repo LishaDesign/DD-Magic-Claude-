@@ -14,10 +14,13 @@ label{flex:0 0 88px}input[type=range]{flex:1;min-width:0;border:0}input[type=num
 </style></head><body>
 <div id="top"><div class="r" id="v"></div><canvas id="cv"></canvas><div id="msg"></div><nav id="n"></nav></div><div id="c"></div>
 <script>
-const $=i=>document.getElementById(i),S=['round','oval','pear','marquise','cushion','heart','princess','emerald'];
-let d={finger:16.5,mShape:'round',mQty:1,mLen:6,mWid:4.5,mGap:.2,sShape:'round',sQty:10,sSize:1.5,gap:.2,layout:'shoulders',setting:'claw',claws:4,cDia:0,shankW:2.5,shankT:1.6,taper:0};
+const $=i=>document.getElementById(i),S=['round','oval','pear','marquise','cushion','heart','princess','emerald','radiant','asscher','baguette'],STEP=['emerald','asscher','baguette'];
+let d={finger:16.5,mShape:'round',mQty:1,mLen:6,mWid:4.5,mGap:.2,sShape:'round',sQty:10,sSize:1.5,gap:.2,layout:'shoulders',setting:'claw',claws:4,cDia:0,shankW:2.5,shankT:1.6,taper:0,ov:{}};let pick='',hits=[];
 let tab=0,yaw=.5,tilt=1.1,zoom=1,undo=[],redo=[],note='';
-function outline(sh,L,W){const p=[],N=32;for(let i=0;i<N;i++){const t=i/N*2*Math.PI,c=Math.cos(t),s=Math.sin(t);let x=c,y=s;
+function outline(sh,L,W){const p=[],N=32;
+if(['radiant','asscher','baguette'].includes(sh)){const c={radiant:.15,asscher:.25,baguette:0}[sh]*Math.min(L,W),x=W/2,y=L/2,v=[[x,-y+c],[x,y-c],[x-c,y],[-x+c,y],[-x,y-c],[-x,-y+c],[-x+c,-y],[x-c,-y]];
+v.forEach((a,i)=>{const b=v[(i+1)%8];for(let j=0;j<4;j++)p.push([a[0]+(b[0]-a[0])*j/4,a[1]+(b[1]-a[1])*j/4])});return p}
+for(let i=0;i<N;i++){const t=i/N*2*Math.PI,c=Math.cos(t),s=Math.sin(t);let x=c,y=s;
 if(sh=='pear'){x=c*(s>0?1-s*s*.55*s:1)}
 if(sh=='marquise'){x=Math.sign(c)*Math.pow(Math.abs(c),1.5)}
 if(sh=='cushion'||sh=='princess'||sh=='emerald'){const e=sh=='cushion'?.6:sh=='princess'?.15:.3;x=Math.sign(c)*Math.abs(c)**e;y=Math.sign(s)*Math.abs(s)**e}
@@ -27,8 +30,9 @@ const xs=p.map(a=>a[0]),ys=p.map(a=>a[1]),m=(a,f)=>Math[f](...a),mx=(m(xs,'max')
 return p.map(a=>[(a[0]-mx)*W/(m(xs,'max')-m(xs,'min')),(a[1]-my)*L/(m(ys,'max')-m(ys,'min'))])}
 const dia=l=>d.cDia||(l<=2.5?.5:l<=5?.7:l<=7?.9:1.1);
 function model(){const R=d.finger/2,top=R+d.shankT,st=[],cl=[];
-const stone=(sh,L,W,o,th,main)=>{const k=sh=='round'?L:W,c=Math.cos(th),s=Math.sin(th),at=(x,y,z)=>[o[0]+x*c+z*s,o[1]+y,o[2]-x*s+z*c],g=outline(sh,L,k);
-st.push({main,L,W:k,o,th,g:g.map(a=>at(a[0],a[1],0)),tb:g.map(a=>at(a[0]*.57,a[1]*.57,k*.15)),cu:at(0,0,-k*.43)});return{g,at,k}};
+const stone=(sh,L,W,o,th,main)=>{const id=(main?'M':'S')+(st.filter(q=>q.main==main).length+1),e=d.ov[id]||{};L=e.L||L;W=e.W||(main?W:L);const rz=(e.a||0)*Math.PI/180;
+const k=sh=='round'||sh=='asscher'?L:W,c=Math.cos(th),s=Math.sin(th),at=(x,y,z)=>[o[0]+x*c+z*s,o[1]+y,o[2]-x*s+z*c],g=outline(sh,L,k).map(a=>[a[0]*Math.cos(rz)-a[1]*Math.sin(rz),a[0]*Math.sin(rz)+a[1]*Math.cos(rz)]);
+st.push({id,sh,main,L,W:k,o,th,g:g.map(a=>at(a[0],a[1],0)),tb:g.map(a=>at(a[0]*.57,a[1]*.57,k*.15)),cu:at(0,0,-k*.43)});return{g,at,k}};
 let half=0;const mn=d.mShape!='none'?d.mQty:0,mw=d.mShape=='round'?d.mLen:d.mWid,z=top+mw*.43+.3;
 for(let i=0;i<mn;i++){const x=(i-(mn-1)/2)*(mw+d.mGap),q=stone(d.mShape,d.mLen,d.mWid,[x,0,z],0,1);half=Math.max(half,x+mw/2);
 for(let j=0;j<d.claws;j++){const a=(j+.5)/d.claws*2*Math.PI,v=Math.cos(a),w=Math.sin(a);let b=q.g[0],best=-9;for(const p of q.g){const m=(p[0]*v+p[1]*w)/Math.hypot(...p);if(m>best){best=m;b=p}}
@@ -51,7 +55,8 @@ const P=p=>{const x=p[0]*Math.cos(yaw)-p[1]*Math.sin(yaw),y=p[0]*Math.sin(yaw)+p
 const face=(pts,col,sh)=>{const q=pts.map(P);F.push([q.reduce((n,a)=>n+a[2],0)/q.length,q,col,sh])};
 for(let i=0;i<72;i++){const ring=t=>{const th=t/72*2*Math.PI,w=d.shankW*(1-d.taper/100*(1+Math.cos(th))/2)/2;return[[m.R,-w],[m.R+d.shankT,-w],[m.R+d.shankT,w],[m.R,w]].map(a=>[a[0]*Math.sin(th),a[1],a[0]*Math.cos(th)])},a=ring(i),b=ring(i+1);
 for(let j=0;j<4;j++)face([a[j],b[j],b[(j+1)%4],a[(j+1)%4]],'43,65%',45+(j*11+i)%18)}
-for(const q of m.st){for(let i=0;i<32;i+=2){const n=(i+2)%32;face([q.g[i],q.g[n],q.tb[n],q.tb[i]],'195,30%',60+(i*13)%38);face([q.g[i],q.g[n],q.cu],'200,25%',50+(i*7)%30)}face(q.tb,'195,40%',88)
+hits=[];for(const q of m.st){const h=P(q.tb.reduce((n,p)=>n.map((v,j)=>v+p[j]/32),[0,0,0]));hits.push([h[0]/2,h[1]/2,q.id]);const hue=q.id==pick?'320,70%':'195,30%';
+if(STEP.includes(q.sh)){const mid=q.g.map((p,i)=>p.map((v,j)=>(v+q.tb[i][j])/2)),low=q.g.map(p=>p.map((v,j)=>(v+q.cu[j])/2));for(let i=0;i<32;i+=4){const n=(i+4)%32;[[q.g,mid,75],[mid,q.tb,55],[q.g,low,45]].forEach(([A,B,l])=>face([A[i],A[n],B[n],B[i]],hue,l+(i%8)*3));face([low[i],low[n],q.cu],hue,65)}}else for(let i=0;i<32;i+=2){const n=(i+2)%32;face([q.g[i],q.g[n],q.tb[n],q.tb[i]],hue,60+(i*13)%38);face([q.g[i],q.g[n],q.cu],'200,25%',50+(i*7)%30)}face(q.tb,'195,40%',88)
 if(d.setting=='bezel')q.g.forEach((a,i)=>{const b=q.g[(i+1)%32];face([a,b,b.map((v,j)=>v+(v-q.o[j])*.15),a.map((v,j)=>v+(v-q.o[j])*.15)],'43,65%',55)})}
 F.sort((a,b)=>a[0]-b[0]);
 const path=q=>{g.beginPath();q.forEach((a,i)=>g[i?'lineTo':'moveTo'](a[0],a[1]));g.closePath()};
@@ -78,26 +83,30 @@ for b in Brep.CreateFromSweep(rail,sec,True,doc.ModelAbsoluteTolerance): doc.Obj
 const T=['Size','Main','Side','Setting','Claws','Shank','Save'];
 const num=(l,k,a,b,s)=>`<div class="r"><label>${l}</label><input type="range" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${d[k]}"><input type="number" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${d[k]}"></div>`;
 const sel=(l,k,o)=>`<div class="r"><label>${l}</label><select data-k="${k}">${o.map(v=>`<option ${d[k]==v?'selected':''}>${v}</option>`).join('')}</select></div>`;
-function ui(){$('n').innerHTML=T.map((t,i)=>`<button class="${i==tab?'on':''}" data-t="${i}">${t}</button>`).join('');
+function editor(){const q=model().st.find(q=>q.id==pick);if(!q){pick='';return''}
+const n=(l,k,v,a,b,s)=>`<div class="r"><label>${l}</label><input type="range" data-o="${k}" min="${a}" max="${b}" step="${s}" value="${v}"><input type="number" data-o="${k}" min="${a}" max="${b}" step="${s}" value="${v}"></div>`,e=d.ov[pick]||{};
+return`<p>Editing stone ${pick} (${q.sh})</p>`+n('Length','L',q.L,.9,12,.05)+(q.main?n('Width','W',q.W,.9,10,.05):'')+n('Rotate °','a',e.a||0,-180,180,1)+'<div class="r"><button id="rs">Reset stone</button><button id="dn">Done</button></div>'}
+function ui(){try{localStorage.ddm=JSON.stringify(d)}catch(e){}
+$('n').innerHTML=T.map((t,i)=>`<button class="${i==tab?'on':''}" data-t="${i}">${t}</button>`).join('');
 $('c').innerHTML=[num('Diameter','finger',12,24,.05)+`<p>Circumference ${(d.finger*Math.PI).toFixed(1)} mm (ISO size ${Math.round(d.finger*Math.PI)})</p>`,
 sel('Shape','mShape',['none',...S])+num('Quantity','mQty',1,5,1)+num('Length','mLen',2,12,.1)+num('Width','mWid',1.5,10,.1)+num('Gap','mGap',.2,3,.05),
-sel('Layout','layout',['shoulders','halo'])+sel('Shape','sShape',['round','princess','cushion','marquise','emerald'])+num('Quantity','sQty',0,40,1)+num('Size','sSize',.9,3,.05)+num('Gap','gap',.2,1,.01),
+sel('Layout','layout',['shoulders','halo'])+sel('Shape','sShape',['round','princess','cushion','marquise','emerald','radiant','asscher','baguette'])+num('Quantity','sQty',0,40,1)+num('Size','sSize',.9,3,.05)+num('Gap','gap',.2,1,.01),
 sel('Setting','setting',['claw','bezel'])+'<p>Pavé seats and U-cut are not built yet.</p>',
 num('Main claws','claws',3,8,1)+num('Diameter','cDia',0,1.5,.05)+'<p>Diameter 0 = automatic by stone length.</p>',
 num('Width','shankW',1.5,8,.1)+num('Thickness','shankT',1.6,3,.05)+num('Taper %','taper',0,50,1),
-`<div class="r"><button id="sv">Show design</button><button id="ld">Load design</button><button id="rh">Rhino script</button><button id="cp">Copy</button></div><textarea id="tx" placeholder="Paste a saved design here, then Load design"></textarea>`][tab];draw()}
+`<div class="r"><button id="sv">Show design</button><button id="ld">Load design</button><button id="rh">Rhino script</button><button id="cp">Copy</button></div><textarea id="tx" placeholder="Paste a saved design here, then Load design"></textarea>`][tab];if(pick){const h=editor();if(h)$('c').innerHTML=h}if(tab==6&&!pick)$('c').innerHTML+='<p><a href="invoice.html" target="_blank" style="color:inherit">Open invoice</a></p>';draw()}
 $('v').innerHTML=['3D','Top','Front','Side','−','+','Undo','Redo','Reset'].map(t=>`<button>${t}</button>`).join('');
 const DEF={...d},VW={'3D':[.5,1.1],Top:[0,0],Front:[0,1.5708],Side:[1.5708,1.5708]};
 document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=b.textContent;note='';
-if(b.dataset.t)tab=+b.dataset.t;else if(VW[t])[yaw,tilt]=VW[t];else if(t=='+')zoom*=1.25;else if(t=='−')zoom/=1.25;
+if(b.dataset.t){tab=+b.dataset.t;pick=''}else if(b.id=='dn')pick='';else if(b.id=='rs'){undo.push(d);const o={...d.ov};delete o[pick];d={...d,ov:o}}else if(VW[t])[yaw,tilt]=VW[t];else if(t=='+')zoom*=1.25;else if(t=='−')zoom/=1.25;
 else if(t=='Undo'&&undo.length){redo.push(d);d=undo.pop()}else if(t=='Redo'&&redo.length){undo.push(d);d=redo.pop()}else if(t=='Reset'){undo.push(d);d={...DEF}}
 else if(b.id=='sv')return $('tx').value=JSON.stringify({schema:1,design:d});
 else if(b.id=='rh')return $('tx').value=script();
 else if(b.id=='cp'){$('tx').select();navigator.clipboard&&navigator.clipboard.writeText($('tx').value).catch(()=>{});return}
-else if(b.id=='ld'){try{const j=JSON.parse($('tx').value),x={};for(const k in DEF){const v=j.design[k];if(typeof v!=typeof DEF[k]||typeof v=='number'&&!(v>=0&&v<=50))throw 0;x[k]=v}undo.push(d);d=x;note='Design loaded.'}catch(e){note='That is not a valid saved design. Nothing changed.'}}
+else if(b.id=='ld'){try{const j=JSON.parse($('tx').value),x={};for(const k in DEF){const v=k=='ov'?j.design.ov||{}:j.design[k];if(k=='ov'&&!Object.values(v).every(o=>o&&Object.values(o).every(n=>typeof n=='number'&&Math.abs(n)<=180)))throw 0;if(typeof v!=typeof DEF[k]||typeof v=='number'&&!(v>=0&&v<=50))throw 0;x[k]=v}undo.push(d);d=x;note='Design loaded.'}catch(e){note='That is not a valid saved design. Nothing changed.'}}
 ui()};
-document.onchange=e=>{const i=e.target,k=i.dataset.k;if(!k)return;let v=i.value;if(typeof DEF[k]=='number'){v=parseFloat(v);if(!(v>=+i.min&&v<=+i.max)){note=`Enter ${i.min} to ${i.max}.`;return ui()}}set(k,v)};
-let last;$('cv').onpointerdown=e=>{last=e;e.target.setPointerCapture(e.pointerId)};$('cv').onpointerup=()=>last=0;
+document.onchange=e=>{const i=e.target,k=i.dataset.k,o=i.dataset.o;if(o){const v=parseFloat(i.value);if(!(v>=+i.min&&v<=+i.max)){note=`Enter ${i.min} to ${i.max}.`;return ui()}return set('ov',{...d.ov,[pick]:{...d.ov[pick],[o]:v}})}if(!k)return;let v=i.value;if(typeof DEF[k]=='number'){v=parseFloat(v);if(!(v>=+i.min&&v<=+i.max)){note=`Enter ${i.min} to ${i.max}.`;return ui()}}set(k,v)};
+let last,down;$('cv').onpointerdown=e=>{last=down=e;e.target.setPointerCapture(e.pointerId)};$('cv').onpointerup=e=>{last=0;if(Math.hypot(e.clientX-down.clientX,e.clientY-down.clientY)>8)return;const b=e.target.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top,h=hits.map(h=>[Math.hypot(h[0]-x,h[1]-y),h[2]]).sort((a,b)=>a[0]-b[0])[0];pick=h&&h[0]<28?h[1]:'';ui()};
 $('cv').onpointermove=e=>{if(!last)return;yaw+=(e.clientX-last.clientX)/100;tilt+=(e.clientY-last.clientY)/100;last=e;draw()};
-onresize=draw;ui();
+onresize=draw;try{const s=JSON.parse(localStorage.ddm);if(s&&s.finger)d={...d,...s}}catch(e){}ui();
 </script></body></html>
